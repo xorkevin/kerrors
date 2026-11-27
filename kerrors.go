@@ -1,6 +1,7 @@
 package kerrors
 
 import (
+	"errors"
 	"iter"
 	"runtime"
 	"strconv"
@@ -159,6 +160,7 @@ func (e *Error) JSONErrorValue() any {
 type (
 	// StackStringer returns a stack trace string
 	StackStringer interface {
+		error
 		StackString() string
 	}
 
@@ -289,7 +291,7 @@ func (e *StackTrace) JSONErrorValue() any {
 // AddStackTrace adds a [*StackTrace] if one is not already present in the
 // error chain
 func AddStackTrace(err error, skip int) error {
-	if _, ok := Find[*StackTrace](err); ok {
+	if _, ok := errors.AsType[*StackTrace](err); ok {
 		return err
 	}
 	return NewStackTrace(err, 1+skip)
@@ -303,42 +305,4 @@ func WithMsg(err error, msg string) error {
 // WithKind returns an error wrapped by an [*Error] with a Kind and Message
 func WithKind(err error, kind error, msg string) error {
 	return New(OptMsg(msg), OptKind(kind), OptCause(err), OptSkip(1))
-}
-
-type (
-	errorAser interface {
-		As(any) bool
-	}
-)
-
-// Find finds an error of type T in the error chain using [errors.As] rules
-func Find[T any](err error) (T, bool) {
-	if err == nil {
-		var t T
-		return t, false
-	}
-
-	if t, ok := err.(T); ok {
-		return t, true
-	}
-
-	switch k := err.(type) {
-	case errorAser:
-		{
-			var t T
-			if k.As(&t) {
-				return t, true
-			}
-		}
-	case errorUnwrapper:
-		for _, i := range k.Unwrap() {
-			if t, ok := Find[T](i); ok {
-				return t, true
-			}
-		}
-	case errorSingleUnwrapper:
-		return Find[T](k.Unwrap())
-	}
-	var t T
-	return t, false
 }

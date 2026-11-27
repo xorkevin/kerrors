@@ -175,14 +175,14 @@ func TestError(t *testing.T) {
 			delete(stackTrace, "stack")
 			assert.Equal(tc.ErrMsg, errMsg)
 			assert.ErrorIs(err, tc.Kind)
-			kerr, ok := Find[*Error](err)
+			kerr, ok := errors.AsType[*Error](err)
 			assert.True(ok)
 			assert.True(kerr.Cause() == kerr.wrapped[1])
 			assert.True(kerr.Kind() == kerr.wrapped[0])
 			assert.True(kerr.Error() == kerr.message)
-			_, ok = Find[StackStringer](err)
+			_, ok = errors.AsType[StackStringer](err)
 			assert.True(ok)
-			_, ok = Find[*StackTrace](err)
+			_, ok = errors.AsType[*StackTrace](err)
 			assert.True(ok)
 		})
 	}
@@ -234,7 +234,7 @@ func TestStackTrace(t *testing.T) {
 		assert := require.New(t)
 
 		st := NewStackTrace(nil, 0)
-		stackstringer, ok := Find[StackStringer](st)
+		stackstringer, ok := errors.AsType[StackStringer](st)
 		assert.True(ok)
 		assert.True(stackstringer == st)
 	})
@@ -284,43 +284,4 @@ func (e *testAsError) As(t any) bool {
 		return true
 	}
 	return false
-}
-
-func TestFind(t *testing.T) {
-	t.Parallel()
-
-	t.Run("nil error", func(t *testing.T) {
-		t.Parallel()
-
-		assert := require.New(t)
-
-		err, ok := Find[*testBaseError](nil)
-		assert.False(ok)
-		assert.True(err == nil)
-	})
-
-	t.Run("single unwrap error", func(t *testing.T) {
-		t.Parallel()
-
-		assert := require.New(t)
-
-		errorsErr := &testBaseError{}
-		nestedErr := &testSingleUnwrapError{wrapped: errorsErr}
-
-		err, ok := Find[*testBaseError](nestedErr)
-		assert.True(ok)
-		assert.True(err == errorsErr)
-	})
-
-	t.Run("as error", func(t *testing.T) {
-		t.Parallel()
-
-		assert := require.New(t)
-
-		asErr := &testAsError{}
-
-		err, ok := Find[*testBaseError](asErr)
-		assert.True(ok)
-		assert.NotNil(err)
-	})
 }
